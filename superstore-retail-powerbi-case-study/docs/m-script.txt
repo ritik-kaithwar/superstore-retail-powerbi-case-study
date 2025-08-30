@@ -1,0 +1,92 @@
+## Table Orders
+let
+    Source = Excel.Workbook(File.Contents("C:\Users\hp\Downloads\Superstore_Data.xlsm"), null, false),
+    Orders_sheet = Source{[Item="Orders",Kind="Sheet"]}[Data],
+    FilterNullAndWhitespace = each List.Select(_, each _ <> null and (not (_ is text) or Text.Trim(_) <> "")),
+    #"Removed Other Columns" = Table.SelectColumns(Orders_sheet, List.Select(Table.ColumnNames(Orders_sheet), each try not List.IsEmpty(FilterNullAndWhitespace(Table.Column(Orders_sheet, _))) otherwise true)),
+    #"Removed Blank Rows" = Table.SelectRows(#"Removed Other Columns", each not List.IsEmpty(FilterNullAndWhitespace(Record.FieldValues(_)))),
+    #"Promoted Headers" = Table.PromoteHeaders(#"Removed Blank Rows", [PromoteAllScalars=true]),
+    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"Order ID", Int64.Type}, {"Order Date", type date}, {"Ship Date", type datetime}, {"Ship Mode", type text}, {"Address", type text}, {"Region", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Quantity", Int64.Type}, {"Discount", type number}, {"Buy Price", type number}, {"Price Per Each", type number}}),
+    #"Filtered Rows" = Table.SelectRows(#"Changed Type", each ([#"Sub-Category"] <> null)),
+    #"Changed Type1" = Table.TransformColumnTypes(#"Filtered Rows",{{"Order ID", type text}, {"Ship Date", type date}}),
+    #"Split Column by Delimiter" = Table.SplitColumn(#"Changed Type1", "Address", Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv), {"Address.1", "Address.2", "Address.3"}),
+    #"Changed Type2" = Table.TransformColumnTypes(#"Split Column by Delimiter",{{"Address.1", type text}, {"Address.2", type text}, {"Address.3", type text}}),
+    #"Split Column by Delimiter1" = Table.SplitColumn(#"Changed Type2", "Address.3", Splitter.SplitTextByDelimiter("-", QuoteStyle.Csv), {"Address.3.1", "Address.3.2"}),
+    #"Changed Type3" = Table.TransformColumnTypes(#"Split Column by Delimiter1",{{"Address.3.1", type text}, {"Address.3.2", Int64.Type}}),
+    #"Renamed Columns" = Table.RenameColumns(#"Changed Type3",{{"Address.1", "City"}, {"Address.2", "State"}, {"Address.3.1", "Country"}, {"Address.3.2", "Postal Code"}}),
+    #"Changed Type4" = Table.TransformColumnTypes(#"Renamed Columns",{{"Postal Code", type text}}),
+    #"Removed Columns" = Table.RemoveColumns(#"Changed Type4",{"Customer Name", "Segment", "Category", "Sub-Category", "Product Name", "Postal Code"})
+in
+    #"Removed Columns"
+
+
+## Table OrderDetails
+let
+    Source = Excel.Workbook(File.Contents("C:\Users\hp\Downloads\Superstore_Data.xlsm"), null, false),
+    Orders_sheet = Source{[Item="Orders",Kind="Sheet"]}[Data],
+    FilterNullAndWhitespace = each List.Select(_, each _ <> null and (not (_ is text) or Text.Trim(_) <> "")),
+    #"Removed Other Columns" = Table.SelectColumns(Orders_sheet, List.Select(Table.ColumnNames(Orders_sheet), each try not List.IsEmpty(FilterNullAndWhitespace(Table.Column(Orders_sheet, _))) otherwise true)),
+    #"Removed Blank Rows" = Table.SelectRows(#"Removed Other Columns", each not List.IsEmpty(FilterNullAndWhitespace(Record.FieldValues(_)))),
+    #"Promoted Headers" = Table.PromoteHeaders(#"Removed Blank Rows", [PromoteAllScalars=true]),
+    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"Order ID", Int64.Type}, {"Order Date", type date}, {"Ship Date", type datetime}, {"Ship Mode", type text}, {"Address", type text}, {"Region", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Quantity", Int64.Type}, {"Discount", type number}, {"Buy Price", type number}, {"Price Per Each", type number}}),
+    #"Filtered Rows" = Table.SelectRows(#"Changed Type", each ([#"Sub-Category"] <> null)),
+    #"Changed Type1" = Table.TransformColumnTypes(#"Filtered Rows",{{"Order ID", type text}, {"Ship Date", type date}}),
+    #"Split Column by Delimiter" = Table.SplitColumn(#"Changed Type1", "Address", Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv), {"Address.1", "Address.2", "Address.3"}),
+    #"Changed Type2" = Table.TransformColumnTypes(#"Split Column by Delimiter",{{"Address.1", type text}, {"Address.2", type text}, {"Address.3", type text}}),
+    #"Split Column by Delimiter1" = Table.SplitColumn(#"Changed Type2", "Address.3", Splitter.SplitTextByDelimiter("-", QuoteStyle.Csv), {"Address.3.1", "Address.3.2"}),
+    #"Changed Type3" = Table.TransformColumnTypes(#"Split Column by Delimiter1",{{"Address.3.1", type text}, {"Address.3.2", Int64.Type}}),
+    #"Renamed Columns" = Table.RenameColumns(#"Changed Type3",{{"Address.1", "City"}, {"Address.2", "State"}, {"Address.3.1", "Country"}, {"Address.3.2", "Postal Code"}}),
+    #"Removed Other Columns1" = Table.SelectColumns(#"Renamed Columns",{"Ship Mode", "Postal Code", "Region"}),
+    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns1"),
+    #"Changed Type4" = Table.TransformColumnTypes(#"Removed Duplicates",{{"Postal Code", type text}}),
+    #"Removed Duplicates1" = Table.Distinct(#"Changed Type4"),
+    #"Removed Blank Rows1" = Table.SelectRows(#"Removed Duplicates1", each not List.IsEmpty(List.RemoveMatchingItems(Record.FieldValues(_), {"", null})))
+in
+    #"Removed Blank Rows1"
+
+## Table Customers
+let
+    Source = Excel.Workbook(File.Contents("C:\Users\hp\Downloads\Superstore_Data.xlsm"), null, false),
+    Orders_sheet = Source{[Item="Orders",Kind="Sheet"]}[Data],
+    FilterNullAndWhitespace = each List.Select(_, each _ <> null and (not (_ is text) or Text.Trim(_) <> "")),
+    #"Removed Other Columns" = Table.SelectColumns(Orders_sheet, List.Select(Table.ColumnNames(Orders_sheet), each try not List.IsEmpty(FilterNullAndWhitespace(Table.Column(Orders_sheet, _))) otherwise true)),
+    #"Removed Blank Rows" = Table.SelectRows(#"Removed Other Columns", each not List.IsEmpty(FilterNullAndWhitespace(Record.FieldValues(_)))),
+    #"Promoted Headers" = Table.PromoteHeaders(#"Removed Blank Rows", [PromoteAllScalars=true]),
+    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"Order ID", Int64.Type}, {"Order Date", type date}, {"Ship Date", type datetime}, {"Ship Mode", type text}, {"Address", type text}, {"Region", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Quantity", Int64.Type}, {"Discount", type number}, {"Buy Price", type number}, {"Price Per Each", type number}}),
+    #"Filtered Rows" = Table.SelectRows(#"Changed Type", each ([#"Sub-Category"] <> null)),
+    #"Changed Type1" = Table.TransformColumnTypes(#"Filtered Rows",{{"Order ID", type text}, {"Ship Date", type date}}),
+    #"Split Column by Delimiter" = Table.SplitColumn(#"Changed Type1", "Address", Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv), {"Address.1", "Address.2", "Address.3"}),
+    #"Changed Type2" = Table.TransformColumnTypes(#"Split Column by Delimiter",{{"Address.1", type text}, {"Address.2", type text}, {"Address.3", type text}}),
+    #"Split Column by Delimiter1" = Table.SplitColumn(#"Changed Type2", "Address.3", Splitter.SplitTextByDelimiter("-", QuoteStyle.Csv), {"Address.3.1", "Address.3.2"}),
+    #"Changed Type3" = Table.TransformColumnTypes(#"Split Column by Delimiter1",{{"Address.3.1", type text}, {"Address.3.2", Int64.Type}}),
+    #"Renamed Columns" = Table.RenameColumns(#"Changed Type3",{{"Address.1", "City"}, {"Address.2", "State"}, {"Address.3.1", "Country"}, {"Address.3.2", "Postal Code"}}),
+    #"Changed Type4" = Table.TransformColumnTypes(#"Renamed Columns",{{"Postal Code", type text}}),
+    #"Removed Other Columns1" = Table.SelectColumns(#"Changed Type4",{"Customer ID", "Customer Name", "Segment"}),
+    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns1"),
+    #"Renamed Columns1" = Table.RenameColumns(#"Removed Duplicates",{{"Segment", "CustomerSegment"}})
+in
+    #"Renamed Columns1"
+
+## Table Products
+let
+    Source = Excel.Workbook(File.Contents("C:\Users\hp\Downloads\Superstore_Data.xlsm"), null, false),
+    Orders_sheet = Source{[Item="Orders",Kind="Sheet"]}[Data],
+    FilterNullAndWhitespace = each List.Select(_, each _ <> null and (not (_ is text) or Text.Trim(_) <> "")),
+    #"Removed Other Columns" = Table.SelectColumns(Orders_sheet, List.Select(Table.ColumnNames(Orders_sheet), each try not List.IsEmpty(FilterNullAndWhitespace(Table.Column(Orders_sheet, _))) otherwise true)),
+    #"Removed Blank Rows" = Table.SelectRows(#"Removed Other Columns", each not List.IsEmpty(FilterNullAndWhitespace(Record.FieldValues(_)))),
+    #"Promoted Headers" = Table.PromoteHeaders(#"Removed Blank Rows", [PromoteAllScalars=true]),
+    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"Order ID", Int64.Type}, {"Order Date", type date}, {"Ship Date", type datetime}, {"Ship Mode", type text}, {"Address", type text}, {"Region", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Quantity", Int64.Type}, {"Discount", type number}, {"Buy Price", type number}, {"Price Per Each", type number}}),
+    #"Filtered Rows" = Table.SelectRows(#"Changed Type", each ([#"Sub-Category"] <> null)),
+    #"Changed Type1" = Table.TransformColumnTypes(#"Filtered Rows",{{"Order ID", type text}, {"Ship Date", type date}}),
+    #"Split Column by Delimiter" = Table.SplitColumn(#"Changed Type1", "Address", Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv), {"Address.1", "Address.2", "Address.3"}),
+    #"Changed Type2" = Table.TransformColumnTypes(#"Split Column by Delimiter",{{"Address.1", type text}, {"Address.2", type text}, {"Address.3", type text}}),
+    #"Split Column by Delimiter1" = Table.SplitColumn(#"Changed Type2", "Address.3", Splitter.SplitTextByDelimiter("-", QuoteStyle.Csv), {"Address.3.1", "Address.3.2"}),
+    #"Changed Type3" = Table.TransformColumnTypes(#"Split Column by Delimiter1",{{"Address.3.1", type text}, {"Address.3.2", Int64.Type}}),
+    #"Renamed Columns" = Table.RenameColumns(#"Changed Type3",{{"Address.1", "City"}, {"Address.2", "State"}, {"Address.3.1", "Country"}, {"Address.3.2", "Postal Code"}}),
+    #"Changed Type4" = Table.TransformColumnTypes(#"Renamed Columns",{{"Postal Code", type text}}),
+    #"Removed Other Columns1" = Table.SelectColumns(#"Changed Type4",{"Product ID", "Category", "Sub-Category", "Product Name"}),
+    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns1"),
+    #"Removed Duplicates1" = Table.Distinct(#"Removed Duplicates"),
+    #"Removed Blank Rows1" = Table.SelectRows(#"Removed Duplicates1", each not List.IsEmpty(List.RemoveMatchingItems(Record.FieldValues(_), {"", null})))
+in
+    #"Removed Blank Rows1"
